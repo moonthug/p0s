@@ -22,6 +22,12 @@ COPY packages/client/package.json packages/client/
 RUN pnpm install --frozen-lockfile --prod --filter @p0s/api...
 
 FROM node:24-slim
+# The slim image has no fonts, so sharp rasterised MCP previews as empty boxes. ReceiptLine asks for Courier Prime
+# via a Google Fonts @import (librsvg doesn't fetch it), then 'Courier New': fontconfig maps that to Liberation Mono,
+# which has the same metrics.
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends fontconfig fonts-liberation \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 COPY --from=deps /app /app
