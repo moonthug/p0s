@@ -53,6 +53,34 @@ jobs:
       - name: Build web
         run: pnpm --filter @p0s/web build
 
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/android
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Caches Gradle; the runner image already has the Android SDK (ANDROID_HOME) with its licences accepted.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build
+        run: ./gradlew --no-daemon test assembleDebug
+
+      # Download from the run's summary page, unzip, and install with `adb install -r app-debug.apk`.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p0s-android
+          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+
   docker:
     name: Docker image (${{ matrix.app }})
     needs: check

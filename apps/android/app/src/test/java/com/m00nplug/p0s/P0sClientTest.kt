@@ -1,0 +1,90 @@
+package com.m00nplug.p0s
+
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class P0sClientTest {
+  private lateinit var server: MockWebServer
+  private lateinit var client: P0sClient
+
+  @Before
+  fun setUp() {
+    server = MockWebServer()
+    server.start()
+
+    val base = server.url("/api/").toString()
+    client = P0sClient(OkHttpClient()) { base }
+  }
+
+  @After
+  fun tearDown() {
+    server.shutdown()
+  }
+
+  @Test
+  fun `posts the document as JSON and reads the queued job`() = runTest {
+    server.enqueue(json(202, """{"id":"j1","kind":"receiptline","status":"queued","source":"x","error":null}"""))
+
+    val job = client.print("{align:left}\nhi")
+    val request = server.takeRequest()
+
+    assertEquals("j1", job.id)
+    assertEquals("/api/print", request.path)
+    assertEquals("""{"doc":"{align:left}\nhi"}""", request.body.readUtf8())
+  }
+
+  @Test
+  fun `surfaces the server's error message`() {
+    server.enqueue(json(400, """{"error":"doc: Too small"}"""))
+
+    val e = assertThrows(P0sException::class.java) { runTest { client.print("") } }
+
+    assertEquals("doc: Too small", e.message)
+  }
+
+  // Real time: runTest's virtual clock would race the timeout past the real HTTP calls.
+  @Test
+  fun `polls until the job has printed`() = runBlocking {
+    server.enqueue(json(200, """{"id":"j1","status":"printing"}"""))
+    server.enqueue(json(200, """{"id":"j1","status":"printed"}"""))
+
+    val job = client.awaitJob(Job("j1", "queued"), timeout = 30.seconds)
+
+    assertEquals("printed", job.status)
+    assertEquals("/api/jobs/j1", server.takeRequest().path)
+  }
+
+  @Test
+  fun `uploads images as multipart`() = runTest {
+    server.enqueue(json(202, """{"id":"j2","status":"queued"}"""))
+
+    client.printImage(byteArrayOf(1, 2, 3), "image/png")
+    val request = server.takeRequest()
+
+    assertEquals("/api/print/image", request.path)
+    assertTrue(request.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
+  }
+
+  @Test
+  fun `explains an unreachable server`() {
+    server.shutdown()
+
+    val e = assertThrows(P0sException::class.java) { runTest { client.status() } }
+
+    assertTrue(e.message!!.startsWith("Can't reach p0s"))
+  }
+
+  private fun json(code: Int, body: String): MockResponse {
+    return MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body)
+  }
+}

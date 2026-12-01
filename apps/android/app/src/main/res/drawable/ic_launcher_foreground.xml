@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A receipt with a torn bottom edge, inside the 72dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+  <path
+    android:fillColor="#FFFFFFFF"
+    android:pathData="M38,30h32v44l-4,-4l-4,4l-4,-4l-4,4l-4,-4l-4,4l-4,-4l-4,4z" />
+  <path
+    android:fillColor="#FF1C1B1F"
+    android:pathData="M43,38h22v3h-22zM43,46h22v2h-22zM43,52h16v2h-16zM43,58h22v2h-22z" />
+</vector>

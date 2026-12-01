@@ -83,4 +83,7 @@ Stop dev servers with `pkill -f "tsx/dist/cli.mjs watch"`: `pkill -f "tsx watch"
   the Caddyfile inline via `configs:`. Browser calls from other sites are allowed only for origins in
   `P0S_CORS_ORIGINS` (→ API `CORS_ORIGINS`), via `src/middleware/cors.ts`, which also answers Chrome's
   private-network preflight. Both are set in a `.env` beside the compose file.
+- **Android** (`apps/android`, see its README): a Kotlin/Compose share target for Keep notes, talking to the HTTP API
+  with OkHttp (not `P0sClient`). Outside pnpm and Biome. `AppContainer` is its composition root. If you change
+  `ReceiptRenderer.escape` / `textDocument` or the print/preview/jobs routes, update `NoteDocument` / `P0sClient` there too.
 - Keep comments minimal; explain _why_, not _what_.

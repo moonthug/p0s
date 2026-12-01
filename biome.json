@@ -10,6 +10,7 @@
       "!.claude",
       "!pnpm-lock.yaml",
       "!.playwright-mcp",
+      "!apps/android",
       "!packages/client/src/generated"
     ]
   },

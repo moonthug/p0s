@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  p0s lives on the home LAN: plain http://berry.local:8080 has no certificate to check, and the Caddy HTTPS endpoint
+  uses its own local CA, which the phone trusts once as a user certificate (apps ignore those unless told otherwise).
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="user" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>
