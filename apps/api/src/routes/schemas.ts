@@ -25,7 +25,7 @@ export const RawQuery = z.object({
 
 /** Multipart upload for /print/image and /preview/image. Form fields arrive as strings. */
 export const ImageForm = z.object({
-  image: z.file().describe('PNG, JPEG, WebP, GIF or HEIC'),
+  image: z.file().describe('PNG, JPEG, WebP, GIF, HEIC or SVG'),
   mode: ImageMode.default('auto').describe('auto picks photo (dithered) or line (thresholded)'),
   width: z.coerce.number().int().min(10).max(100).default(100).describe('Printed width, as a percentage of the paper'),
   rotate: z.coerce

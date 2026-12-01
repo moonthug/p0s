@@ -46,6 +46,25 @@ describe('ImageProcessor', () => {
     expect((await size(result.png)).width).toBe(300);
   });
 
+  it('draws SVGs at the paper width, however small they say they are', async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="16"><rect width="48" height="16"/></svg>',
+    );
+
+    expect(await size((await processor.process(svg, defaults)).png)).toEqual({ width: 576, height: 192 });
+  });
+
+  it('fits a rotated SVG by its height', async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="16"><rect width="48" height="16"/></svg>',
+    );
+
+    expect(await size((await processor.process(svg, { ...defaults, rotate: 90 })).png)).toEqual({
+      width: 576,
+      height: 1728,
+    });
+  });
+
   it('honours a narrower width', async () => {
     const result = await processor.process(await gradient(1200, 600), { ...defaults, widthPercent: 50 });
 

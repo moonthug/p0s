@@ -29,13 +29,17 @@ const DOTS_PER_CM = 80;
 const MAX_DOTS = 2000;
 /** Greyscale entropy above which an image is treated as a photo rather than line art. */
 const PHOTO_ENTROPY = 5;
+/** sharp's default density for vector input, and the most it accepts. */
+const SVG_DPI = 72;
+const MAX_SVG_DENSITY = 100_000;
 
 /** Prepares an uploaded image for the printer: orient, flatten, greyscale, fit to the paper. */
 export class ImageProcessor {
   async process(input: Buffer, options: ImageOptions): Promise<ProcessedImage> {
     const width = Math.round((PAPER_DOTS * options.widthPercent) / 100);
+    const density = await this.svgDensity(input, width, options.rotate);
 
-    const pipeline = sharp(input)
+    const pipeline = sharp(input, { density })
       .autoOrient()
       .rotate(options.rotate)
       .flatten({ background: '#ffffff' })
@@ -53,6 +57,22 @@ export class ImageProcessor {
     }
 
     return { png: data, height: info.height, mode: await this.resolveMode(data, options.mode), lengthCm, tooLong };
+  }
+
+  /**
+   * SVGs have no pixels of their own: sharp draws them at 72 dpi, so a small one would print small (resizing never
+   * enlarges). Draw them at the density that makes them exactly as wide as the print instead.
+   */
+  private async svgDensity(input: Buffer, width: number, rotate: ImageOptions['rotate']): Promise<number> {
+    const meta = await sharp(input).metadata();
+
+    if (meta.format !== 'svg' || !meta.width || !meta.height) {
+      return SVG_DPI;
+    }
+
+    const across = rotate % 180 === 0 ? meta.width : meta.height;
+
+    return Math.min(Math.max((SVG_DPI * width) / across, 1), MAX_SVG_DENSITY);
   }
 
   /** Photos have a wide spread of greys; logos, screenshots and QR codes have few. */
