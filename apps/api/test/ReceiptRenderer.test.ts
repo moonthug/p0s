@@ -17,7 +17,11 @@ describe('ReceiptRenderer.escape', () => {
 
 describe('ReceiptRenderer.textDocument', () => {
   it('left-aligns and escapes each line', () => {
-    expect(ReceiptRenderer.textDocument('one | two\r\n-\nthree')).toBe('{align:left}\none \\| two\n\\-\nthree');
+    expect(ReceiptRenderer.textDocument('one | two\r\n-\nthree')).toBe('|one \\| two |\n|\\- |\n|three |');
+  });
+
+  it('keeps indentation as no-break spaces', () => {
+    expect(ReceiptRenderer.textDocument('a\n  b\n\tc')).toBe('|a |\n|  b |\n|    c |');
   });
 });
 
@@ -27,6 +31,14 @@ describe('ReceiptRenderer output', () => {
 
     expect(svg).toContain('>|<');
     expect(svg).not.toContain('<line');
+  });
+
+  // 576-dot paper: a centred line would start near x=270.
+  it('prints text against the left edge', () => {
+    const svg = renderer.toSvg(ReceiptRenderer.textDocument('Milk\n  Eggs'));
+    const starts = [...svg.matchAll(/<text[^>]*><tspan x="(\d+)"/g)].map((m) => Number(m[1]));
+
+    expect(starts).toEqual([6, 6]);
   });
 
   it('ends every receipt with exactly one cut (GS V)', () => {

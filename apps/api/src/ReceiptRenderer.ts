@@ -37,11 +37,23 @@ export class ReceiptRenderer {
     return text.replace(PICTOGRAPHS, '').replace(SPECIAL, (ch) => `\\${ch}`);
   }
 
-  /** Plain text as a left-aligned ReceiptLine document (ReceiptLine centres single columns by default). */
+  /**
+   * Plain text as a left-aligned ReceiptLine document. `{align:left}` doesn't do it: a plain line is a full-width
+   * column whose text is centred, so each line touches the column's left edge ("|text |"). ReceiptLine trims leading
+   * spaces, so indentation is kept as no-break spaces (0xFF in the printer's code page).
+   */
   static textDocument(text: string): string {
-    const lines = text.replace(/\r\n?/g, '\n').split('\n').map(ReceiptRenderer.escape);
+    return text
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map((line) => {
+        const escaped = ReceiptRenderer.escape(line);
+        const indent = escaped.match(/^[ \t]*/)?.[0] ?? '';
+        const nbsp = indent.replace(/\t/g, '    ').replace(/ /g, ' ');
 
-    return ['{align:left}', ...lines].join('\n');
+        return `|${nbsp}${escaped.slice(indent.length)} |`;
+      })
+      .join('\n');
   }
 
   /** A single image as a ReceiptLine document. ReceiptLine adds the final cut itself. */
