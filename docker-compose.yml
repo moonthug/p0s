@@ -4,6 +4,8 @@
 #   docker compose pull && docker compose up -d     # run the images CI publishes to GHCR
 #   docker compose up -d --build                    # or build them from this checkout
 #
+# Keep it up to date with ./scripts/auto-update.sh (pulls every 30 s; see the script for running it as a service).
+#
 # Then open https://<host> (or plain http://<host>:8080). Scripts can call the API at https://<host>/api.
 # No Redis or database server: jobs, templates and the queue all live in SQLite on the p0s-data volume.
 #
