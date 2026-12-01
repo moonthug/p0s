@@ -38,6 +38,8 @@ export class BeerXmlModule implements TextModule {
     ignoreAttributes: true,
     parseTagValue: false,
     trimValues: true,
+    // Exporters write character references (`&#32;`, `&#176;`), which are only decoded with this on.
+    htmlEntities: true,
     // The spec's tags are upper case, but not every exporter follows it.
     transformTagName: (tag) => tag.toUpperCase(),
     isArray: (tag) => REPEATED.has(tag),

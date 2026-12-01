@@ -76,6 +76,14 @@ describe('BeerXmlModule', () => {
     expect(varsOf('<recipe><name>Lower</name><og>1.040</og></recipe>')).toMatchObject({ name: 'Lower', og: '1.040' });
   });
 
+  it('decodes character references', () => {
+    const vars = varsOf(
+      recipe('<BREWER>Sam&#32;&amp;&#x20;Jo</BREWER><NOTES>Mash at 67&#176;C&#xD;&#xA;Then boil</NOTES>'),
+    );
+
+    expect(vars).toMatchObject({ brewer: 'Sam & Jo', notes: ['Mash at 67°C', 'Then boil'] });
+  });
+
   it('shows a dash for missing numbers and leaves lists empty', () => {
     expect(varsOf(recipe(''))).toMatchObject({ og: '-', abv: '-', ibu: '-', hops: [], fermentables: [], notes: [] });
   });
