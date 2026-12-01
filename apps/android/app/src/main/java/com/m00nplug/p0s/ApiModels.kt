@@ -36,4 +36,7 @@ data class PrinterStatus(
 data class StatusResponse(val printer: PrinterStatus, val waiting: String? = null)
 
 @Serializable
+data class ImagePreview(val svg: String, val lengthCm: Double, val tooLong: Boolean)
+
+@Serializable
 data class ApiError(val error: String)

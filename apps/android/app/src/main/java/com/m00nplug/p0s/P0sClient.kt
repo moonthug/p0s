@@ -35,14 +35,22 @@ class P0sClient(private val http: OkHttpClient, private val baseUrl: suspend () 
     return json.decodeFromString(send("print", docBody(doc)))
   }
 
-  suspend fun printImage(image: ByteArray, mimeType: String): Job {
-    val body = MultipartBody.Builder()
-      .setType(MultipartBody.FORM)
-      .addFormDataPart("image", "image", image.toRequestBody(mimeType.toMediaType()))
-      .addFormDataPart("mode", "auto")
-      .build()
+  /** Text printed as typed, unless a server module recognises it (e.g. BeerXML becomes a recipe card). */
+  suspend fun printText(text: String): Job {
+    return json.decodeFromString(send("print/text", textBody(text)))
+  }
 
-    return json.decodeFromString(send("print/image", body))
+  suspend fun previewText(text: String): String {
+    return send("preview/text", textBody(text))
+  }
+
+  /** [force] prints images longer than the server's ~25 cm guard; the app shows their length in the preview first. */
+  suspend fun printImage(image: ByteArray, mimeType: String, force: Boolean = true): Job {
+    return json.decodeFromString(send("print/image", imageBody(image, mimeType, force)))
+  }
+
+  suspend fun previewImage(image: ByteArray, mimeType: String): ImagePreview {
+    return json.decodeFromString(send("preview/image", imageBody(image, mimeType, force = false)))
   }
 
   suspend fun job(id: String): Job {
@@ -65,6 +73,19 @@ class P0sClient(private val http: OkHttpClient, private val baseUrl: suspend () 
 
   private fun docBody(doc: String): RequestBody {
     return buildJsonObject { put("doc", doc) }.toString().toRequestBody(JSON)
+  }
+
+  private fun textBody(text: String): RequestBody {
+    return buildJsonObject { put("text", text) }.toString().toRequestBody(JSON)
+  }
+
+  private fun imageBody(image: ByteArray, mimeType: String, force: Boolean): RequestBody {
+    return MultipartBody.Builder()
+      .setType(MultipartBody.FORM)
+      .addFormDataPart("image", "image", image.toRequestBody(mimeType.toMediaType()))
+      .addFormDataPart("mode", "auto")
+      .addFormDataPart("force", force.toString())
+      .build()
   }
 
   private suspend fun send(path: String, body: RequestBody? = null): String {

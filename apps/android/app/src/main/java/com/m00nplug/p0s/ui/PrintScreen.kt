@@ -48,7 +48,7 @@ private const val EDIT_TAB = 1
 @Composable
 fun PrintScreen(viewModel: PrintViewModel, onClose: () -> Unit) {
   val state by viewModel.state.collectAsStateWithLifecycle()
-  var tab by rememberSaveable { mutableIntStateOf(if (state.note.isEmpty) EDIT_TAB else PREVIEW_TAB) }
+  var tab by rememberSaveable { mutableIntStateOf(if (state.note.isEmpty && !state.hasFiles) EDIT_TAB else PREVIEW_TAB) }
 
   // Done: get out of the way and land back in Keep.
   LaunchedEffect(state.phase) {
@@ -70,7 +70,7 @@ fun PrintScreen(viewModel: PrintViewModel, onClose: () -> Unit) {
     bottomBar = {
       PrintBar(
         state = state,
-        onIncludeImages = viewModel::setIncludeImages,
+        onIncludeAttachments = viewModel::setIncludeAttachments,
         onPrint = viewModel::print,
       )
     },
@@ -91,14 +91,20 @@ fun PrintScreen(viewModel: PrintViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun PreviewTab(state: PrintUiState, modifier: Modifier) {
-  val svg = state.previewSvg
+  val errors = listOfNotNull(state.noteError, state.attachmentError)
+  val waitingForNote = !state.note.isEmpty && state.notePreview == null && state.noteError == null
 
-  when {
-    state.previewError != null -> Message(state.previewError, modifier, isError = true)
-    state.note.isEmpty && state.images.isNotEmpty() -> Message(pictureCount(state.images.size), modifier)
-    state.note.isEmpty -> Message("Nothing to print yet. Write something in Edit.", modifier)
-    svg == null -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-    else -> ReceiptPreview(svg, modifier.fillMaxSize())
+  Column(modifier.fillMaxSize()) {
+    errors.forEach {
+      Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 0.dp))
+    }
+
+    when {
+      state.receipts.isNotEmpty() -> ReceiptPreview(state.receipts, Modifier.weight(1f).fillMaxWidth())
+      state.loadingAttachments || waitingForNote ->
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+      errors.isEmpty() -> Message("Nothing to print yet. Write something in Edit.", Modifier.weight(1f))
+    }
   }
 }
 
@@ -127,13 +133,15 @@ private fun EditTab(
 }
 
 @Composable
-private fun PrintBar(state: PrintUiState, onIncludeImages: (Boolean) -> Unit, onPrint: () -> Unit) {
+private fun PrintBar(state: PrintUiState, onIncludeAttachments: (Boolean) -> Unit, onPrint: () -> Unit) {
   Surface(tonalElevation = 3.dp) {
     Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (state.images.isNotEmpty()) {
+      val attachments = state.attachments.orEmpty()
+
+      if (!state.note.isEmpty && attachments.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(checked = state.includeImages, onCheckedChange = onIncludeImages)
-          Text("Also print ${pictureCount(state.images.size).lowercase()}")
+          Checkbox(checked = state.includeAttachments, onCheckedChange = onIncludeAttachments)
+          Text("Also print ${receiptCount(attachments.size)} from the shared files")
         }
       }
 
@@ -178,6 +186,6 @@ private fun Message(text: String, modifier: Modifier, isError: Boolean = false) 
   }
 }
 
-private fun pictureCount(n: Int): String {
-  return if (n == 1) "1 picture, printed as its own receipt" else "$n pictures, each printed as its own receipt"
+private fun receiptCount(n: Int): String {
+  return if (n == 1) "1 receipt" else "$n receipts"
 }

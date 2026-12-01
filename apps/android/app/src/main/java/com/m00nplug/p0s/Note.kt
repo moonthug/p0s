@@ -11,8 +11,15 @@ data class Note(val title: String, val body: String) {
     /**
      * Builds a note from a share. Keep sends the title as EXTRA_SUBJECT and repeats it as the first line of
      * EXTRA_TEXT, so a leading line equal to the subject is dropped rather than printed twice.
+     *
+     * When files are shared ([withFiles]), a subject with no text is just the sharing app's name for the file
+     * (Brewfather sends the .xml file name), so there's no note to print.
      */
-    fun fromShare(subject: String?, text: String?): Note {
+    fun fromShare(subject: String?, text: String?, withFiles: Boolean = false): Note {
+      if (withFiles && text.isNullOrBlank()) {
+        return EMPTY
+      }
+
       val title = subject?.trim().orEmpty()
       var lines = text.orEmpty().replace(Regex("\r\n?"), "\n").lines()
 

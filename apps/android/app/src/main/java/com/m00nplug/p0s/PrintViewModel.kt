@@ -27,26 +27,46 @@ sealed interface PrintPhase {
   data class Failed(val message: String) : PrintPhase
 }
 
+/** One receipt as the server would print it. [label] names the file it came from; the note has none. */
+data class ReceiptView(val label: String?, val svg: String, val lengthCm: Double? = null)
+
 data class PrintUiState(
   val note: Note,
-  val images: List<Uri>,
-  val includeImages: Boolean = true,
-  val previewSvg: String? = null,
-  val previewError: String? = null,
+  /** Files were shared; they're loading until [attachments] is set or [attachmentError] says why not. */
+  val hasFiles: Boolean,
+  val attachments: List<Printable>? = null,
+  val attachmentPreviews: List<ReceiptView> = emptyList(),
+  val attachmentError: String? = null,
+  val includeAttachments: Boolean = true,
+  val notePreview: String? = null,
+  val noteError: String? = null,
   val phase: PrintPhase = PrintPhase.Editing,
 ) {
+  val loadingAttachments: Boolean
+    get() = hasFiles && attachments == null && attachmentError == null
+
+  val attachmentsToPrint: List<Printable>
+    get() = if (includeAttachments) attachments.orEmpty() else emptyList()
+
+  val receipts: List<ReceiptView>
+    get() {
+      val note = notePreview?.takeUnless { note.isEmpty }?.let { ReceiptView(null, it) }
+
+      return listOfNotNull(note) + if (includeAttachments) attachmentPreviews else emptyList()
+    }
+
   val canPrint: Boolean
-    get() = phase !is PrintPhase.Sending && (!note.isEmpty || (includeImages && images.isNotEmpty()))
+    get() = phase !is PrintPhase.Sending && !loadingAttachments && (!note.isEmpty || attachmentsToPrint.isNotEmpty())
 }
 
 @OptIn(FlowPreview::class)
 class PrintViewModel(
   private val client: P0sClient,
-  private val imageLoader: ImageLoader,
+  private val loader: AttachmentLoader,
   note: Note,
-  images: List<Uri>,
+  files: List<Uri>,
 ) : ViewModel() {
-  private val _state = MutableStateFlow(PrintUiState(note, images))
+  private val _state = MutableStateFlow(PrintUiState(note, hasFiles = files.isNotEmpty()))
   val state: StateFlow<PrintUiState> = _state.asStateFlow()
 
   init {
@@ -54,7 +74,11 @@ class PrintViewModel(
       _state.map { it.note }
         .distinctUntilChanged()
         .debounce(400.milliseconds)
-        .collect { refreshPreview(it) }
+        .collect { refreshNotePreview(it) }
+    }
+
+    if (files.isNotEmpty()) {
+      viewModelScope.launch { loadAttachments(files) }
     }
   }
 
@@ -66,8 +90,8 @@ class PrintViewModel(
     _state.update { it.copy(note = it.note.copy(body = body), phase = PrintPhase.Editing) }
   }
 
-  fun setIncludeImages(include: Boolean) {
-    _state.update { it.copy(includeImages = include) }
+  fun setIncludeAttachments(include: Boolean) {
+    _state.update { it.copy(includeAttachments = include) }
   }
 
   fun print() {
@@ -93,7 +117,7 @@ class PrintViewModel(
     }
   }
 
-  /** The note first, then each picture as its own receipt. */
+  /** The note first, then each file (or PDF page) as its own receipt. */
   private suspend fun submit(state: PrintUiState): List<Job> {
     val jobs = mutableListOf<Job>()
 
@@ -101,10 +125,10 @@ class PrintViewModel(
       jobs += client.print(NoteDocument.build(state.note))
     }
 
-    if (state.includeImages) {
-      for (uri in state.images) {
-        val image = imageLoader.load(uri)
-        jobs += client.printImage(image.bytes, image.mimeType)
+    for (item in state.attachmentsToPrint) {
+      jobs += when (item) {
+        is Printable.Image -> client.printImage(item.bytes, item.mimeType)
+        is Printable.Text -> client.printText(item.text)
       }
     }
 
@@ -125,18 +149,37 @@ class PrintViewModel(
     return PrintPhase.Queued(reason ?: "still in the queue")
   }
 
-  private suspend fun refreshPreview(note: Note) {
+  private suspend fun loadAttachments(files: List<Uri>) {
+    try {
+      val attachments = loader.load(files)
+      _state.update { it.copy(attachments = attachments) }
+
+      val previews = attachments.map { preview(it) }
+      _state.update { it.copy(attachmentPreviews = previews) }
+    } catch (e: P0sException) {
+      _state.update { it.copy(attachmentError = e.message) }
+    }
+  }
+
+  private suspend fun preview(item: Printable): ReceiptView {
+    return when (item) {
+      is Printable.Image -> client.previewImage(item.bytes, item.mimeType).let { ReceiptView(item.label, it.svg, it.lengthCm) }
+      is Printable.Text -> ReceiptView(item.label, client.previewText(item.text))
+    }
+  }
+
+  private suspend fun refreshNotePreview(note: Note) {
     if (note.isEmpty) {
-      _state.update { it.copy(previewSvg = null, previewError = null) }
+      _state.update { it.copy(notePreview = null, noteError = null) }
 
       return
     }
 
     try {
       val svg = client.preview(NoteDocument.build(note))
-      _state.update { it.copy(previewSvg = svg, previewError = null) }
+      _state.update { it.copy(notePreview = svg, noteError = null) }
     } catch (e: P0sException) {
-      _state.update { it.copy(previewError = e.message) }
+      _state.update { it.copy(noteError = e.message) }
     }
   }
 }

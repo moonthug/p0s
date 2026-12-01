@@ -11,35 +11,35 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.m00nplug.p0s.ui.P0sTheme
 import com.m00nplug.p0s.ui.PrintScreen
 
-/** Receives shares (a Keep note, any text, pictures) and prints them. Also opened empty from the launcher app. */
+/** Receives shares (a Keep note, any text, pictures, SVG, PDF, XML) and prints them. Also opened empty from the launcher app. */
 class ShareActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
 
+    val files = sharedFiles()
     val note = Note.fromShare(
       intent.getStringExtra(Intent.EXTRA_SUBJECT),
       intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+      withFiles = files.isNotEmpty(),
     )
-    val images = sharedImages()
 
     setContent {
       P0sTheme {
-        val viewModel = viewModel { PrintViewModel(container.client, ImageLoader(contentResolver), note, images) }
+        val viewModel = viewModel { PrintViewModel(container.client, AttachmentLoader(contentResolver, cacheDir), note, files) }
 
         PrintScreen(viewModel, onClose = ::finish)
       }
     }
   }
 
-  private fun sharedImages(): List<Uri> {
-    val uris = when (intent.action) {
+  /** The loader decides what each file is, and says so if it can't print one. */
+  private fun sharedFiles(): List<Uri> {
+    return when (intent.action) {
       Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
       Intent.ACTION_SEND_MULTIPLE ->
         IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
       else -> emptyList()
     }
-
-    return uris.filter { contentResolver.getType(it)?.startsWith("image/") == true }
   }
 }

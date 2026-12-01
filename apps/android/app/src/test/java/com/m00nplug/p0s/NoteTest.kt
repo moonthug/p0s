@@ -27,6 +27,18 @@ class NoteTest {
   }
 
   @Test
+  fun `a file's name sent as the subject is not a note`() {
+    assertTrue(Note.fromShare("Brewfather_BeerXML_KingofK_20261201.xml", null, withFiles = true).isEmpty)
+  }
+
+  @Test
+  fun `text shared with files is still a note`() {
+    val note = Note.fromShare("Recipe", "Brew day Saturday", withFiles = true)
+
+    assertEquals(Note("Recipe", "Brew day Saturday"), note)
+  }
+
+  @Test
   fun `nothing shared is empty`() {
     assertTrue(Note.fromShare(null, null).isEmpty)
   }

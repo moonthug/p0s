@@ -76,6 +76,32 @@ class P0sClientTest {
   }
 
   @Test
+  fun `sends files' text to the text endpoint, where modules can convert it`() = runTest {
+    server.enqueue(json(202, """{"id":"j3","status":"queued"}"""))
+
+    client.printText("<RECIPES/>")
+    val request = server.takeRequest()
+
+    assertEquals("/api/print/text", request.path)
+    assertEquals("""{"text":"<RECIPES/>"}""", request.body.readUtf8())
+  }
+
+  @Test
+  fun `previews images without forcing, and prints them forced`() = runTest {
+    server.enqueue(json(200, """{"svg":"<svg/>","mode":"line","lengthCm":2.4,"tooLong":false}"""))
+    server.enqueue(json(202, """{"id":"j4","status":"queued"}"""))
+
+    val preview = client.previewImage(byteArrayOf(1), "image/svg+xml")
+    val previewBody = server.takeRequest().body.readUtf8()
+    client.printImage(byteArrayOf(1), "image/svg+xml")
+    val printBody = server.takeRequest().body.readUtf8()
+
+    assertEquals(2.4, preview.lengthCm, 0.0)
+    assertTrue(previewBody.contains("name=\"force\"\r\nContent-Length: 5\r\n\r\nfalse"))
+    assertTrue(printBody.contains("name=\"force\"\r\nContent-Length: 4\r\n\r\ntrue"))
+  }
+
+  @Test
   fun `explains an unreachable server`() {
     server.shutdown()
 

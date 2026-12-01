@@ -21,7 +21,10 @@
       </intent-filter>
     </activity>
 
-    <!-- The share target: Keep (and anything else) shares notes as text, and notes with pictures as images. -->
+    <!--
+      The share target: Keep (and anything else) shares notes as text, and notes with pictures as images. Files: images
+      and SVGs go to /print/image, PDF pages are rendered on the phone, XML goes to /print/text for server modules.
+    -->
     <activity
       android:name=".ShareActivity"
       android:exported="true"
@@ -38,6 +41,9 @@
         <action android:name="android.intent.action.SEND_MULTIPLE" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="image/*" />
+        <data android:mimeType="application/pdf" />
+        <data android:mimeType="text/xml" />
+        <data android:mimeType="application/xml" />
       </intent-filter>
     </activity>
   </application>

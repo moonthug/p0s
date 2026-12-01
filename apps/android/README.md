@@ -6,6 +6,14 @@ In Keep, open a note → ⋮ → **Send** → **Print receipt**. The app shows t
 lets you edit it, prints it, and waits up to 20 s to say whether it printed or what the printer is waiting on
 (e.g. out of paper). Pictures attached to the note print as their own receipts.
 
+Files can be shared too, each printed as its own receipt (the preview shows each one and how much paper it takes):
+
+| File | How it prints |
+| --- | --- |
+| Images, including SVG | `POST /print/image`; the server draws SVGs at the paper's width |
+| PDF | each page rendered on the phone (`PdfRenderer`, up to 20 pages), then `POST /print/image` |
+| XML, other text files | `POST /print/text`, so server modules convert what they recognise (BeerXML → recipe card) |
+
 ## How a note is printed
 
 `NoteDocument` turns the note into ReceiptLine and sends it to `POST /print`:
