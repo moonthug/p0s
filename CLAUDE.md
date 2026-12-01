@@ -52,6 +52,9 @@ Stop dev servers with `pkill -f "tsx/dist/cli.mjs watch"`: `pkill -f "tsx watch"
   syntax. Print tools wait up to 20 s for the job and say whether it printed or what the printer is waiting on.
   Add a tool when you add a route worth exposing. Connect with
   `claude mcp add --transport http p0s http://berry.local:8080/api/mcp`.
+- **Modules** (`src/modules/`) convert recognised input on `/print/text` (text modules) or `/print/raw` (raw modules)
+  into receipts, usually through a template they install on boot, which users can edit but not delete. Add one by
+  implementing `TextModule` / `RawModule` and listing it in the `modules` factory in `container.ts`.
 - **A class lives in a file named after it** (`class PrintQueue` → `PrintQueue.ts`), enforced by the
   `biome-plugins/class-filename.grit` plugin. Other files are camelCase.
 - **Relative imports, no path aliases.** The web app type-checks the API's source for `hc<AppType>`, and a

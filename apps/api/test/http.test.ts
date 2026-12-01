@@ -6,11 +6,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { Job, StatusResponse, TemplateDetail } from '@p0s/shared';
+import type { Job, ModuleInfo, StatusResponse, Template, TemplateDetail } from '@p0s/shared';
 
 import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { type AppContainer, buildContainer } from '../src/container';
+import { SAMPLE_RECIPE } from '../src/modules/beerxml/sampleRecipe';
 
 const dir = mkdtempSync(join(tmpdir(), 'p0s-http-'));
 
@@ -45,6 +46,7 @@ beforeAll(async () => {
 
   await container.get('printer').start();
   await container.get('printQueue').start();
+  container.get('moduleRegistry').start();
 
   app = createApp(container);
 });
@@ -161,6 +163,77 @@ describe('/templates', () => {
   it('deletes a template', async () => {
     expect((await json('DELETE', '/templates/greeting')).status).toBe(200);
     expect((await app.request('/templates/greeting')).status).toBe(404);
+  });
+});
+
+describe('modules', () => {
+  it('lists the installed modules', async () => {
+    const modules = (await (await app.request('/modules')).json()) as ModuleInfo[];
+
+    expect(modules).toContainEqual(expect.objectContaining({ name: 'beerxml', input: 'text', template: 'beerxml' }));
+  });
+
+  it("installs each module's template", async () => {
+    const templates = (await (await app.request('/templates')).json()) as Template[];
+
+    expect(templates).toContainEqual(expect.objectContaining({ name: 'beerxml', module: 'beerxml' }));
+  });
+
+  it('prints BeerXML sent as text as a recipe card, through the module template', async () => {
+    const job = (await (await json('POST', '/print/text', { text: SAMPLE_RECIPE })).json()) as Job;
+
+    expect(job.kind).toBe('template');
+    expect(job.source).toContain('^^^Burton Ale');
+
+    await waitForStatus(job.id, 'printed');
+  });
+
+  it('previews BeerXML as a recipe card', async () => {
+    const preview = async (modules: boolean) =>
+      (await json('POST', '/preview/text', { text: SAMPLE_RECIPE, modules })).text();
+
+    // The SVG draws one character per <tspan>, so look for the XML's escaped `<`.
+    expect(await preview(true)).not.toContain('&lt;');
+    expect(await preview(false)).toContain('&lt;');
+  });
+
+  it('prints the XML as typed when modules are off', async () => {
+    const job = (await (await json('POST', '/print/text', { text: SAMPLE_RECIPE, modules: false })).json()) as Job;
+
+    expect(job).toMatchObject({ kind: 'text', source: SAMPLE_RECIPE });
+  });
+
+  it('leaves other text alone', async () => {
+    const job = (await (await json('POST', '/print/text', { text: 'Just a note' })).json()) as Job;
+
+    expect(job.kind).toBe('text');
+  });
+
+  it("prints with the user's edits to the module template", async () => {
+    const template = (await (await app.request('/templates/beerxml')).json()) as Template;
+    const body = `${template.body}\nBrewed at home`;
+
+    expect((await json('PUT', '/templates/beerxml', { ...template, body })).status).toBe(200);
+
+    const job = (await (await json('POST', '/print/text', { text: SAMPLE_RECIPE })).json()) as Job;
+
+    expect(job.source).toContain('Brewed at home');
+  });
+
+  it("keeps the user's edits when the module starts again", async () => {
+    container.get('moduleRegistry').start();
+
+    const template = (await (await app.request('/templates/beerxml')).json()) as Template;
+
+    expect(template.body).toContain('Brewed at home');
+  });
+
+  it("refuses to delete a module's template", async () => {
+    const res = await json('DELETE', '/templates/beerxml');
+
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/can be edited but not deleted/);
+    expect((await app.request('/templates/beerxml')).status).toBe(200);
   });
 });
 

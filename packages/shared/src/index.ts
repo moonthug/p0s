@@ -114,6 +114,10 @@ export const Template = z
     title: z.string(),
     body: z.string().describe('ReceiptLine with Mustache tags'),
     sample: TemplateVars.describe('Example values, used for the preview and as the form defaults'),
+    module: z
+      .string()
+      .nullable()
+      .describe('The module that provides this template (it can be edited but not deleted), or null'),
     createdAt: z.number(),
     updatedAt: z.number(),
   })
@@ -131,5 +135,20 @@ export type TemplateVariable = z.infer<typeof TemplateVariable>;
 
 export const TemplateDetail = Template.extend({ variables: z.array(TemplateVariable) }).meta({ id: 'TemplateDetail' });
 export type TemplateDetail = z.infer<typeof TemplateDetail>;
+
+/** Which print endpoints a module runs on: /print/text (and its preview) or /print/raw. */
+export const ModuleInput = z.enum(['text', 'raw']);
+export type ModuleInput = z.infer<typeof ModuleInput>;
+
+export const ModuleInfo = z
+  .object({
+    name: z.string(),
+    title: z.string(),
+    description: z.string(),
+    input: ModuleInput,
+    template: z.string().nullable().describe("The name of the module's template, if it has one"),
+  })
+  .meta({ id: 'Module', description: 'Converts input it recognises (e.g. BeerXML) into a formatted receipt' });
+export type ModuleInfo = z.infer<typeof ModuleInfo>;
 
 export { templateVariables } from './templateVariables';

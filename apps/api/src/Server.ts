@@ -16,6 +16,7 @@ export class Server {
   async start() {
     await this.container.get('printer').start();
     await this.container.get('printQueue').start();
+    this.container.get('moduleRegistry').start();
 
     const app = createApp(this.container);
 

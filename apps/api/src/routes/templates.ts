@@ -130,12 +130,30 @@ export const templateRoutes = new Hono<AppEnv>()
     describeRoute({
       tags: ['Templates'],
       summary: 'Delete a template',
-      responses: { 200: { description: 'Deleted' }, 404: errorResponse('No such template') },
+      responses: {
+        200: { description: 'Deleted' },
+        404: errorResponse('No such template'),
+        409: errorResponse("A module's template, which can be edited but not deleted"),
+      },
     }),
     (c) => {
-      const deleted = c.var.di.get('templateRepository').delete(c.req.param('name'));
+      const repository = c.var.di.get('templateRepository');
+      const template = repository.get(c.req.param('name'));
 
-      return deleted ? c.json({ ok: true }) : c.json({ error: 'not found' }, 404);
+      if (!template) {
+        return c.json({ error: 'not found' }, 404);
+      }
+
+      if (template.module) {
+        return c.json(
+          { error: `"${template.name}" belongs to the ${template.module} module: it can be edited but not deleted` },
+          409,
+        );
+      }
+
+      repository.delete(template.name);
+
+      return c.json({ ok: true });
     },
   )
 

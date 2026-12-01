@@ -28,6 +28,8 @@ export const templates = sqliteTable('templates', {
   title: text('title').notNull(),
   body: text('body').notNull(),
   sample: text('sample', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  /** The module that installed this template; such templates can be edited but not deleted. */
+  module: text('module'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });

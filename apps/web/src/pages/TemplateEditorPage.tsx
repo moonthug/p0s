@@ -73,6 +73,8 @@ export function TemplateEditorPage({ name }: { name: string | null }) {
   const progress = useJobProgress();
 
   const finalName = isNew ? (slugEdited ? slug : slugify(title)) : name;
+  // A module fills its own template's blanks, so the template can be restyled here but not deleted.
+  const module = saved.data?.module ?? null;
   const dirty =
     isNew ||
     (saved.data !== undefined &&
@@ -170,10 +172,18 @@ export function TemplateEditorPage({ name }: { name: string | null }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <h2 className="font-semibold">Fill in</h2>
-          <VariableForm variables={variables} values={vars} onChange={setVars} />
-        </div>
+        {module ? (
+          <div role="note" className="rounded-box border border-base-300 bg-base-200 px-4 py-3 text-sm">
+            The <span className="font-mono">{module}</span> module fills this template in when you print something it
+            recognises as text. Change the layout to restyle those receipts. The preview uses example values, and the
+            template can't be deleted.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <h2 className="font-semibold">Fill in</h2>
+            <VariableForm variables={variables} values={vars} onChange={setVars} />
+          </div>
+        )}
 
         <PrintBar
           onPrint={onPrint}
@@ -183,7 +193,7 @@ export function TemplateEditorPage({ name }: { name: string | null }) {
           message={progress.message}
         >
           <div className="ml-auto flex gap-2">
-            {!isNew && (
+            {!isNew && !module && (
               <button
                 type="button"
                 className={`btn btn-sm ${confirmDelete ? 'btn-error' : 'btn-ghost'}`}
@@ -206,7 +216,7 @@ export function TemplateEditorPage({ name }: { name: string | null }) {
           </div>
         </PrintBar>
 
-        {!isNew && <ScriptSnippet name={finalName} vars={vars} />}
+        {!isNew && !module && <ScriptSnippet name={finalName} vars={vars} />}
       </section>
 
       <section aria-label="Preview" className="lg:sticky lg:top-6 lg:self-start lg:pt-2">

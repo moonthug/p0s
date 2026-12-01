@@ -5,6 +5,9 @@ import type { Config } from './config';
 import { Database } from './db/Database';
 import { EventBus } from './EventBus';
 import { ImageProcessor } from './images/ImageProcessor';
+import { BeerXmlModule } from './modules/beerxml/BeerXmlModule';
+import { ModuleRegistry } from './modules/ModuleRegistry';
+import type { PrintModule } from './modules/types';
 import { PrintQueue, type PrintQueueOptions } from './PrintQueue';
 import { createPrinter } from './printer';
 import { ReceiptRenderer } from './ReceiptRenderer';
@@ -25,6 +28,8 @@ export const buildContainer = (cfg: Config) =>
     .registerFactory('renderer', (c) => new ReceiptRenderer({ encoding: c.get('config').ENCODING }))
     .registerClass('templateRepository', TemplateRepository, ['database'])
     .registerFactory('templateRenderer', () => new TemplateRenderer())
+    .registerFactory('modules', (): PrintModule[] => [new BeerXmlModule()])
+    .registerClass('moduleRegistry', ModuleRegistry, ['modules', 'templateRepository', 'templateRenderer'])
     .registerFactory('printQueueOptions', (c): PrintQueueOptions => {
       const { DB_PATH, JOB_MAX_WAIT, QUEUE_DASHBOARD_PORT } = c.get('config');
 

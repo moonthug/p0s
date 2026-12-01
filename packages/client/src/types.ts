@@ -17,6 +17,11 @@ export type ImageUploadOptions = {
   force?: boolean;
 };
 
+export type TextOptions = {
+  /** Let modules convert text they recognise (e.g. BeerXML into a recipe card). Default true. */
+  modules?: boolean;
+};
+
 /** Values to fill a template's blanks with. */
 export type TemplateVars = Record<string, unknown>;
 
@@ -28,3 +33,4 @@ export type StatusResponse = InferResponseType<P0sRpc['status']['$get'], 200>;
 export type Template = InferResponseType<P0sRpc['templates']['$get'], 200>[number];
 export type TemplateDetail = InferResponseType<P0sRpc['templates'][':name']['$get'], 200>;
 export type ImagePreview = InferResponseType<P0sRpc['preview']['image']['$post'], 200>;
+export type ModuleInfo = InferResponseType<P0sRpc['modules']['$get'], 200>[number];

@@ -16,7 +16,10 @@ function TemplateRow({ template }: { template: Template }) {
     <li className="flex items-center gap-4 border-b border-base-300 px-4 py-3 last:border-b-0">
       <Link href={`/templates/${template.name}`} className="min-w-0 flex-1 rounded-field focus-visible:outline-2">
         <span className="block truncate font-medium">{template.title}</span>
-        <span className="block truncate font-mono text-sm text-secondary">{template.name}</span>
+        <span className="block truncate font-mono text-sm text-secondary">
+          {template.name}
+          {template.module && <span className="badge badge-ghost badge-sm ml-2 font-sans">Module</span>}
+        </span>
       </Link>
 
       {sent && (

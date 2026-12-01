@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import { eventRoutes } from './events';
 import { jobRoutes } from './jobs';
+import { moduleRoutes } from './modules';
 import { previewRoutes } from './preview';
 import { printRoutes } from './print';
 import { statusRoutes } from './status';
@@ -20,6 +21,7 @@ export const apiRoutes = new Hono()
   .route('/preview', previewRoutes)
   .route('/jobs', jobRoutes)
   .route('/templates', templateRoutes)
+  .route('/modules', moduleRoutes)
   .route('/events', eventRoutes);
 
 /** The API's routes as a type, for `hc<AppType>` in `@moonthug/p0s-client`. */

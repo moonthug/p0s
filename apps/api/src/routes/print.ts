@@ -5,9 +5,20 @@ import { describeRoute } from 'hono-openapi';
 import { Job } from '@p0s/shared';
 
 import type { AppEnv } from '../container';
+import type { Conversion } from '../modules/ModuleRegistry';
+import type { EnqueueInput } from '../PrintQueue';
 import { ReceiptRenderer } from '../ReceiptRenderer';
 import { errorResponse, jsonResponse, validate } from './openapi';
-import { DocBody, ImageForm, MAX_UPLOAD_BYTES, TextBody } from './schemas';
+import { DocBody, ImageForm, MAX_UPLOAD_BYTES, RawQuery, TextBody } from './schemas';
+
+/** A module's output, recorded as a template job when it came from the module's template. */
+const conversionJob = (conversion: Conversion, payload: Uint8Array): EnqueueInput => ({
+  kind: conversion.template ? 'template' : 'receiptline',
+  source: conversion.doc,
+  template: conversion.template,
+  vars: conversion.vars,
+  payload,
+});
 
 /** POST /print/* — render, persist and enqueue. Always 202 { job }. */
 export const printRoutes = new Hono<AppEnv>()
@@ -33,13 +44,23 @@ export const printRoutes = new Hono<AppEnv>()
     describeRoute({
       tags: ['Print'],
       summary: 'Print plain text exactly as written',
+      description:
+        'Text a module recognises (e.g. BeerXML) is converted first, unless `modules` is false. See `GET /modules`.',
       responses: { 202: jsonResponse(Job, 'Queued') },
     }),
     validate('json', TextBody),
     async (c) => {
-      const { text } = c.req.valid('json');
-      const payload = c.var.di.get('renderer').toEscPos(ReceiptRenderer.textDocument(text));
-      const job = await c.var.di.get('printQueue').enqueue({ kind: 'text', source: text, payload });
+      const { text, modules } = c.req.valid('json');
+      const renderer = c.var.di.get('renderer');
+      const queue = c.var.di.get('printQueue');
+      const conversion = modules ? c.var.di.get('moduleRegistry').convertText(text) : null;
+
+      if (conversion) {
+        return c.json(await queue.enqueue(conversionJob(conversion, renderer.toEscPos(conversion.doc))), 202);
+      }
+
+      const payload = renderer.toEscPos(ReceiptRenderer.textDocument(text));
+      const job = await queue.enqueue({ kind: 'text', source: text, payload });
 
       return c.json(job, 202);
     },
@@ -76,10 +97,13 @@ export const printRoutes = new Hono<AppEnv>()
     describeRoute({
       tags: ['Print'],
       summary: 'Send raw ESC/POS bytes',
-      description: 'Body is sent to the printer unchanged (application/octet-stream).',
+      description:
+        'Body is sent to the printer unchanged (application/octet-stream), unless a raw module recognises it and ' +
+        '`modules` is true.',
       requestBody: { content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
       responses: { 202: jsonResponse(Job, 'Queued'), 400: errorResponse('Empty body') },
     }),
+    validate('query', RawQuery),
     async (c) => {
       const payload = new Uint8Array(await c.req.arrayBuffer());
 
@@ -87,6 +111,15 @@ export const printRoutes = new Hono<AppEnv>()
         return c.json({ error: 'empty body' }, 400);
       }
 
-      return c.json(await c.var.di.get('printQueue').enqueue({ kind: 'raw', payload }), 202);
+      const queue = c.var.di.get('printQueue');
+      const conversion = c.req.valid('query').modules ? c.var.di.get('moduleRegistry').convertRaw(payload) : null;
+
+      if (conversion) {
+        const rendered = c.var.di.get('renderer').toEscPos(conversion.doc);
+
+        return c.json(await queue.enqueue(conversionJob(conversion, rendered)), 202);
+      }
+
+      return c.json(await queue.enqueue({ kind: 'raw', payload }), 202);
     },
   );

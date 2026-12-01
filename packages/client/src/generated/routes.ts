@@ -20,6 +20,21 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
     "/": {
         $get: {
             output: {
+                name: string;
+                title: string;
+                description: string;
+                input: "raw" | "text";
+                template: string | null;
+            }[];
+            outputFormat: "json";
+            status: import("hono/utils/http-status").ContentfulStatusCode;
+            input: {};
+        };
+    };
+}, "/modules"> | import("hono/types").MergeSchemaPath<{
+    "/": {
+        $get: {
+            output: {
                 printer: {
                     connected: boolean;
                     online: boolean;
@@ -64,6 +79,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
             input: {
                 json: {
                     text: string;
+                    modules?: boolean | undefined;
                 };
             };
         };
@@ -128,6 +144,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
             input: {
                 json: {
                     text: string;
+                    modules?: boolean | undefined;
                 };
             };
         };
@@ -171,14 +188,22 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
             };
             outputFormat: "json";
             status: 202;
-            input: {};
+            input: {
+                query: {
+                    modules?: "false" | "true" | undefined;
+                };
+            };
         } | {
             output: {
                 error: string;
             };
             outputFormat: "json";
             status: 400;
-            input: {};
+            input: {
+                query: {
+                    modules?: "false" | "true" | undefined;
+                };
+            };
         };
     };
 }, "/print"> | import("hono/types").MergeSchemaPath<{
@@ -315,6 +340,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
                 sample: {
                     [x: string]: import("hono/utils/types").JSONValue;
                 };
+                module: string | null;
                 createdAt: number;
                 updatedAt: number;
             }[];
@@ -333,6 +359,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
                 sample: {
                     [x: string]: import("hono/utils/types").JSONValue;
                 };
+                module: string | null;
                 createdAt: number;
                 updatedAt: number;
                 variables: {
@@ -390,6 +417,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
                 sample: {
                     [x: string]: import("hono/utils/types").JSONValue;
                 };
+                module: string | null;
                 createdAt: number;
                 updatedAt: number;
                 variables: {
@@ -427,6 +455,7 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
                 sample: {
                     [x: string]: import("hono/utils/types").JSONValue;
                 };
+                module: string | null;
                 createdAt: number;
                 updatedAt: number;
                 variables: {
@@ -470,10 +499,10 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
     "/:name": {
         $delete: {
             output: {
-                ok: true;
+                error: string;
             };
             outputFormat: "json";
-            status: import("hono/utils/http-status").ContentfulStatusCode;
+            status: 404;
             input: {
                 param: {
                     name: string;
@@ -484,7 +513,18 @@ export declare const apiRoutes: import("hono/hono-base").HonoBase<import("hono/t
                 error: string;
             };
             outputFormat: "json";
-            status: 404;
+            status: 409;
+            input: {
+                param: {
+                    name: string;
+                };
+            };
+        } | {
+            output: {
+                ok: true;
+            };
+            outputFormat: "json";
+            status: import("hono/utils/http-status").ContentfulStatusCode;
             input: {
                 param: {
                     name: string;

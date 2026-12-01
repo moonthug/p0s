@@ -5,8 +5,23 @@ import { ImageMode } from '@p0s/shared';
 /** A ReceiptLine document. */
 export const DocBody = z.object({ doc: z.string().min(1) });
 
-/** Plain text, printed as typed. */
-export const TextBody = z.object({ text: z.string().min(1) });
+/** Plain text, printed as typed unless a module recognises it. */
+export const TextBody = z.object({
+  text: z.string().min(1),
+  modules: z
+    .boolean()
+    .default(true)
+    .describe('Let modules convert text they recognise (e.g. BeerXML into a recipe card). false prints it as typed.'),
+});
+
+/** Query for /print/raw. */
+export const RawQuery = z.object({
+  modules: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true')
+    .describe('Let modules convert bytes they recognise. false sends them to the printer unchanged.'),
+});
 
 /** Multipart upload for /print/image and /preview/image. Form fields arrive as strings. */
 export const ImageForm = z.object({

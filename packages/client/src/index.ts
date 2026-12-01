@@ -6,10 +6,12 @@ export type {
   ImagePreview,
   ImageUploadOptions,
   Job,
+  ModuleInfo,
   P0sRpc,
   StatusResponse,
   Template,
   TemplateDetail,
   TemplateInput,
   TemplateVars,
+  TextOptions,
 } from './types.js';

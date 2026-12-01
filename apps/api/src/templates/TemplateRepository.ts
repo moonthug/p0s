@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 
 import type { Template, TemplateVars } from '@p0s/shared';
 
@@ -36,6 +36,23 @@ export class TemplateRepository {
     return row ? toTemplate(row) : null;
   }
 
+  /**
+   * Adds a module's template the first time, and keeps it marked as the module's afterwards. Edits are kept:
+   * the stored body is only written when the template doesn't exist yet.
+   */
+  install(name: string, module: string, input: TemplateWrite): Template {
+    const now = Date.now();
+
+    const row = this.orm
+      .insert(templates)
+      .values({ name, ...input, module, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: templates.name, set: { module } })
+      .returning()
+      .get();
+
+    return toTemplate(row);
+  }
+
   update(name: string, input: TemplateWrite): Template | null {
     const row = this.orm
       .update(templates)
@@ -47,8 +64,14 @@ export class TemplateRepository {
     return row ? toTemplate(row) : null;
   }
 
+  /** Module templates are never deleted: the module would only install them again. */
   delete(name: string): boolean {
-    return this.orm.delete(templates).where(eq(templates.name, name)).run().changes > 0;
+    return (
+      this.orm
+        .delete(templates)
+        .where(and(eq(templates.name, name), isNull(templates.module)))
+        .run().changes > 0
+    );
   }
 
   private get orm() {

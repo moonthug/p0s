@@ -119,11 +119,16 @@ export function createMcpServer(p0s: P0sClient): McpServer {
     'print_text',
     {
       title: 'Print plain text',
-      description: 'Print text exactly as written, left aligned, with no markup. Waits for it to print.',
-      inputSchema: { text: z.string().min(1) },
+      description:
+        'Print text exactly as written, left aligned, with no markup. Text a module recognises is converted first ' +
+        '(BeerXML becomes a recipe card); set modules to false to print it as typed. Waits for it to print.',
+      inputSchema: {
+        text: z.string().min(1),
+        modules: z.boolean().optional().describe('Let modules convert text they recognise (default true)'),
+      },
       annotations: printing,
     },
-    (args) => attempt(async () => settle(await p0s.printText(args.text))),
+    (args) => attempt(async () => settle(await p0s.printText(args.text, { modules: args.modules }))),
   );
 
   server.registerTool(

@@ -32,6 +32,7 @@ beforeAll(async () => {
 
   await container.get('printer').start();
   await container.get('printQueue').start();
+  container.get('moduleRegistry').start();
 
   const app = createApp(container);
 

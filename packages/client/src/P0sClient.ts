@@ -9,7 +9,7 @@ import {
 
 import type { AppType } from './generated/routes.js';
 import { P0sError } from './P0sError.js';
-import type { ImageUploadOptions, P0sRpc, TemplateInput, TemplateVars } from './types.js';
+import type { ImageUploadOptions, P0sRpc, TemplateInput, TemplateVars, TextOptions } from './types.js';
 
 /** The multipart body the image routes accept, read from the route itself. */
 type ImageForm = InferRequestType<P0sRpc['print']['image']['$post']>['form'];
@@ -57,9 +57,12 @@ export class P0sClient {
     return this.call(this.rpc.print.$post({ json: { doc } }));
   }
 
-  /** Print plain text exactly as written (no ReceiptLine markup). */
-  printText(text: string) {
-    return this.call(this.rpc.print.text.$post({ json: { text } }));
+  /**
+   * Print plain text exactly as written (no ReceiptLine markup). Text a module recognises, such as BeerXML, is
+   * converted into a formatted receipt first, unless `modules` is false.
+   */
+  printText(text: string, options: TextOptions = {}) {
+    return this.call(this.rpc.print.text.$post({ json: { text, ...options } }));
   }
 
   /** Print an image (a `File` or `Blob`: PNG, JPEG, WebP…). */
@@ -93,8 +96,8 @@ export class P0sClient {
     return this.call(this.rpc.preview.$post({ json: { doc } }, { init: { signal } }));
   }
 
-  previewText(text: string, signal?: AbortSignal): Promise<string> {
-    return this.call(this.rpc.preview.text.$post({ json: { text } }, { init: { signal } }));
+  previewText(text: string, signal?: AbortSignal, options: TextOptions = {}): Promise<string> {
+    return this.call(this.rpc.preview.text.$post({ json: { text, ...options } }, { init: { signal } }));
   }
 
   previewImage(image: Blob, options: ImageUploadOptions = {}, signal?: AbortSignal) {
@@ -119,6 +122,11 @@ export class P0sClient {
 
   async deleteTemplate(name: string): Promise<void> {
     await this.call(this.rpc.templates[':name'].$delete({ param: { name } }));
+  }
+
+  /** Installed modules: what /print/text and /print/raw convert, and the template each prints with. */
+  modules() {
+    return this.call(this.rpc.modules.$get());
   }
 
   /** Render an unsaved template with the given values, as SVG. */

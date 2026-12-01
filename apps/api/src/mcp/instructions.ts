@@ -30,4 +30,9 @@ Example: a shopping list template body
   {{#items}}
   |[ ] {{.}} |
   {{/items}}
-printed with vars {"items": ["Milk", "Eggs"]}.`;
+printed with vars {"items": ["Milk", "Eggs"]}.
+
+## Modules
+
+print_text hands text to modules first. A BeerXML brewing recipe sent as text prints as a formatted recipe card
+(through the editable "beerxml" template), so send the XML itself rather than reformatting it.`;

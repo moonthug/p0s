@@ -31,11 +31,14 @@ export const previewRoutes = new Hono<AppEnv>()
     describeRoute({
       tags: ['Preview'],
       summary: 'Preview plain text',
+      description: 'Text a module recognises (e.g. BeerXML) is converted first, unless `modules` is false.',
       responses: { 200: svgResponse('The receipt as SVG') },
     }),
     validate('json', TextBody),
     (c) => {
-      const doc = ReceiptRenderer.textDocument(c.req.valid('json').text);
+      const { text, modules } = c.req.valid('json');
+      const conversion = modules ? c.var.di.get('moduleRegistry').convertText(text) : null;
+      const doc = conversion?.doc ?? ReceiptRenderer.textDocument(text);
 
       return c.body(c.var.di.get('renderer').toSvg(doc), 200, SVG_HEADERS);
     },

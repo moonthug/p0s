@@ -16,6 +16,7 @@ Check npm for a maintained library before hand-rolling anything. Hand-rolled pie
 | Job queue                              | `sidequest` + `@sidequest/sqlite-backend` (same SQLite file; built-in dashboard)          |
 | Persistence (history, templates)       | `drizzle-orm` + `better-sqlite3`, migrations via `drizzle-kit`                            |
 | Templates                              | `mustache`                                                                                |
+| BeerXML module                         | `fast-xml-parser` (BeerXML → recipe fields is a small hand-written mapping, see Modules)  |
 | Image processing                       | `sharp` (resize/greyscale/normalise); ReceiptLine does dithering/threshold                |
 | USB                                    | `usb` (libusb)                                                                            |
 | Web                                    | Vite, React, TypeScript, Tailwind v4, daisyUI v5, TanStack Query, `@uiw/react-codemirror` |
@@ -82,7 +83,8 @@ All print endpoints return `202 { jobId }`. Every route except raw also has a pr
 | `GET /jobs`, `GET /jobs/:id`                                   |                    | history (SQLite)                                        |
 | `GET /jobs/:id/events`                                         |                    | SSE for one job                                         |
 | `POST /jobs/:id/reprint`, `POST /jobs/:id/cancel`              |                    |                                                         |
-| `GET/POST /templates`, `GET/PUT/DELETE /templates/:name`       |                    |                                                         |
+| `GET/POST /templates`, `GET/PUT/DELETE /templates/:name`       |                    | module templates answer `DELETE` with `409`             |
+| `GET /modules`                                                 |                    | installed modules                                       |
 | `POST /templates/:name/print`, `POST /templates/:name/preview` | variables JSON     |                                                         |
 | Sidequest dashboard on `QUEUE_DASHBOARD_PORT` (8678)           |                    | queue internals                                         |
 
@@ -99,10 +101,29 @@ Stored in SQLite (`name`, `title`, `body`, `sample` JSON), managed in the UI. Re
 `{{var}}` is escaped for ReceiptLine (`| { } - = ~ _ " \` ^ \` and leading `-`/`=` lines); `{{{var}}}` inserts raw markup.
 The default `{{ }}` delimiters don't collide with ReceiptLine `{key:value}` properties. Edge cases (`{{{`) are covered by tests.
 
+### Modules
+
+A module converts input it recognises into a formatted receipt before it prints. Each declares its `input`:
+**text** modules run on `/print/text` and `/preview/text`, **raw** modules on `/print/raw`. The routes offer the input
+to each module in turn (`ModuleRegistry`), and the first match wins. `modules: false` (or `?modules=false` on raw)
+skips them.
+
+- A module returns one receipt per item (e.g. per recipe), each as variables for its template or as a ReceiptLine
+  document. Several receipts are joined with a cut.
+- A module **should** provide a template. `ModuleRegistry.start()` installs it on boot (`templates.module` set). It
+  renders through the **stored** template, so users can restyle a module's receipts, and edits survive restarts. It
+  can't be deleted (`409`). The web editor hides the fill-in form and Delete for these templates.
+- The job is recorded as a `template` job (template name, rendered source, vars when there's one receipt).
+- Modules live in `apps/api/src/modules/` and are registered in `container.ts` (`modules`).
+
+**BeerXML** (`modules/beerxml`): BeerXML 1.0 recipes become recipe cards. The npm BeerXML parsers are unmaintained
+(last releases 2017), so it parses with `fast-xml-parser` and maps the fixed BeerXML units (kg, L, min, °C, SRM)
+itself.
+
 ## Persistence (SQLite, Drizzle)
 
 - `jobs` — id (uuid), `queue_job_id` (Sidequest id), kind (`receiptline|text|image|raw|template`), source (doc text or processed PNG), template name + vars, status, error, timestamps. Optional pruning via `HISTORY_DAYS`.
-- `templates` — name (PK), title, body, sample, timestamps.
+- `templates` — name (PK), title, body, sample, module (owning module, or null), timestamps.
 
 Sidequest's tables (`sidequest_*`, in the same file) hold execution state. Our `jobs` table is the record the API and UI read.
 
